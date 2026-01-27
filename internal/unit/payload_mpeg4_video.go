@@ -4,3 +4,6 @@ package unit
 type PayloadMPEG4Video []byte
 
 func (PayloadMPEG4Video) isPayload() {}
+
+// IsNil reports whether the payload is nil.
+func (p PayloadMPEG4Video) IsNil() bool { return p == nil }

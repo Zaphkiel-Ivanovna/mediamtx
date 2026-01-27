@@ -2,6 +2,7 @@ package stream
 
 import (
 	"fmt"
+	"sync"
 
 	"github.com/bluenviron/gortsplib/v5/pkg/description"
 	"github.com/bluenviron/gortsplib/v5/pkg/format"
@@ -13,6 +14,29 @@ import (
 
 // OnDataFunc is the callback passed to OnData().
 type OnDataFunc func(*unit.Unit) error
+
+// readerJob holds data for processing a unit in a reader's goroutine.
+// This struct is pooled to avoid allocating a closure for each reader per frame.
+type readerJob struct {
+	u             *unit.Unit
+	onData        OnDataFunc
+	onBytesSent   func(uint64)
+	size          uint64
+	skipBytesSent bool
+}
+
+var readerJobPool = sync.Pool{
+	New: func() interface{} {
+		return &readerJob{}
+	},
+}
+
+func (j *readerJob) execute() error {
+	if !j.skipBytesSent {
+		j.onBytesSent(j.size)
+	}
+	return j.onData(j.u)
+}
 
 // Reader is a stream reader.
 type Reader struct {
@@ -106,21 +130,25 @@ func (r *Reader) run() {
 
 func (r *Reader) runInner() error {
 	for {
-		cb, ok := r.buffer.Pull()
+		item, ok := r.buffer.Pull()
 		if !ok {
 			return fmt.Errorf("terminated")
 		}
 
-		err := cb.(func() error)()
+		job := item.(*readerJob)
+		err := job.execute()
+		// Return job to pool for reuse
+		readerJobPool.Put(job)
 		if err != nil {
 			return err
 		}
 	}
 }
 
-func (r *Reader) push(cb func() error) {
-	ok := r.buffer.Push(cb)
+func (r *Reader) push(job *readerJob) {
+	ok := r.buffer.Push(job)
 	if !ok {
+		readerJobPool.Put(job)
 		r.discardedFrames.Increase()
 	}
 }

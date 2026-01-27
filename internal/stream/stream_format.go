@@ -180,14 +180,14 @@ func (sf *streamFormat) writeUnitInner(u *unit.Unit) error {
 	sf.writeRTSP(sf.media, u.RTPPackets, u.NTP)
 
 	for sr, onData := range sf.onDatas {
-		csr := sr
-		cOnData := onData
-		sr.push(func() error {
-			if !csr.SkipBytesSent {
-				sf.onBytesSent(size)
-			}
-			return cOnData(u)
-		})
+		// Use pooled readerJob to avoid closure allocation per reader per frame
+		job := readerJobPool.Get().(*readerJob)
+		job.u = u
+		job.onData = onData
+		job.onBytesSent = sf.onBytesSent
+		job.size = size
+		job.skipBytesSent = sr.SkipBytesSent
+		sr.push(job)
 	}
 
 	return nil

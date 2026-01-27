@@ -4,3 +4,6 @@ package unit
 type PayloadKLV []byte
 
 func (PayloadKLV) isPayload() {}
+
+// IsNil reports whether the payload is nil.
+func (p PayloadKLV) IsNil() bool { return p == nil }

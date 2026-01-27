@@ -120,7 +120,10 @@ type Server struct {
 	mutex     sync.RWMutex
 	conns     map[*gortsplib.ServerConn]*conn
 	sessions  map[*gortsplib.ServerSession]*session
-	loader    *certloader.CertLoader
+	// Secondary indexes for O(1) UUID lookups (instead of O(n) linear search)
+	connsByUUID    map[uuid.UUID]*conn
+	sessionsByUUID map[uuid.UUID]*session
+	loader         *certloader.CertLoader
 }
 
 // Initialize initializes the server.
@@ -129,6 +132,8 @@ func (s *Server) Initialize() error {
 
 	s.conns = make(map[*gortsplib.ServerConn]*conn)
 	s.sessions = make(map[*gortsplib.ServerSession]*session)
+	s.connsByUUID = make(map[uuid.UUID]*conn)
+	s.sessionsByUUID = make(map[uuid.UUID]*session)
 
 	s.srv = &gortsplib.Server{
 		Handler:           s,
@@ -259,6 +264,7 @@ func (s *Server) OnConnOpen(ctx *gortsplib.ServerHandlerOnConnOpenCtx) {
 	c.initialize()
 	s.mutex.Lock()
 	s.conns[ctx.Conn] = c
+	s.connsByUUID[c.uuid] = c
 	s.mutex.Unlock()
 
 	ctx.Conn.SetUserData(c)
@@ -269,6 +275,9 @@ func (s *Server) OnConnClose(ctx *gortsplib.ServerHandlerOnConnCloseCtx) {
 	s.mutex.Lock()
 	c := s.conns[ctx.Conn]
 	delete(s.conns, ctx.Conn)
+	if c != nil {
+		delete(s.connsByUUID, c.uuid)
+	}
 	s.mutex.Unlock()
 	c.onClose(ctx.Error)
 }
@@ -300,6 +309,7 @@ func (s *Server) OnSessionOpen(ctx *gortsplib.ServerHandlerOnSessionOpenCtx) {
 	se.initialize()
 	s.mutex.Lock()
 	s.sessions[ctx.Session] = se
+	s.sessionsByUUID[se.uuid] = se
 	s.mutex.Unlock()
 	ctx.Session.SetUserData(se)
 }
@@ -309,6 +319,9 @@ func (s *Server) OnSessionClose(ctx *gortsplib.ServerHandlerOnSessionCloseCtx) {
 	s.mutex.Lock()
 	se := s.sessions[ctx.Session]
 	delete(s.sessions, ctx.Session)
+	if se != nil {
+		delete(s.sessionsByUUID, se.uuid)
+	}
 	s.mutex.Unlock()
 
 	if se != nil {
@@ -374,21 +387,15 @@ func (s *Server) OnStreamWriteError(ctx *gortsplib.ServerHandlerOnStreamWriteErr
 }
 
 func (s *Server) findConnByUUID(uuid uuid.UUID) *conn {
-	for _, c := range s.conns {
-		if c.uuid == uuid {
-			return c
-		}
-	}
-	return nil
+	return s.connsByUUID[uuid]
 }
 
 func (s *Server) findSessionByUUID(uuid uuid.UUID) (*gortsplib.ServerSession, *session) {
-	for key, sx := range s.sessions {
-		if sx.uuid == uuid {
-			return key, sx
-		}
+	sx := s.sessionsByUUID[uuid]
+	if sx == nil {
+		return nil, nil
 	}
-	return nil, nil
+	return sx.rsession, sx
 }
 
 func (s *Server) findSessionByRSessionUnsafe(rsession *gortsplib.ServerSession) *session {

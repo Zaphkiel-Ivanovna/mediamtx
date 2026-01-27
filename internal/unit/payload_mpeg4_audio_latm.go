@@ -4,3 +4,6 @@ package unit
 type PayloadMPEG4AudioLATM []byte
 
 func (PayloadMPEG4AudioLATM) isPayload() {}
+
+// IsNil reports whether the payload is nil.
+func (p PayloadMPEG4AudioLATM) IsNil() bool { return p == nil }

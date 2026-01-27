@@ -4,3 +4,6 @@ package unit
 type PayloadH264 [][]byte
 
 func (PayloadH264) isPayload() {}
+
+// IsNil reports whether the payload is nil.
+func (p PayloadH264) IsNil() bool { return p == nil }

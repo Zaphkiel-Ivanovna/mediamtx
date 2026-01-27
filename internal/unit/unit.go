@@ -2,7 +2,6 @@
 package unit
 
 import (
-	"reflect"
 	"time"
 
 	"github.com/pion/rtp"
@@ -24,6 +23,7 @@ type Unit struct {
 }
 
 // NilPayload checks whether the payload is nil.
+// This uses the Payload.IsNil() method to avoid reflect.ValueOf() in the hot path.
 func (u Unit) NilPayload() bool {
-	return u.Payload == nil || reflect.ValueOf(u.Payload).IsNil()
+	return u.Payload == nil || u.Payload.IsNil()
 }

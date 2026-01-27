@@ -4,3 +4,6 @@ package unit
 type PayloadAV1 [][]byte
 
 func (PayloadAV1) isPayload() {}
+
+// IsNil reports whether the payload is nil.
+func (p PayloadAV1) IsNil() bool { return p == nil }

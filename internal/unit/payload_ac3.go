@@ -4,3 +4,6 @@ package unit
 type PayloadAC3 [][]byte
 
 func (PayloadAC3) isPayload() {}
+
+// IsNil reports whether the payload is nil.
+func (p PayloadAC3) IsNil() bool { return p == nil }

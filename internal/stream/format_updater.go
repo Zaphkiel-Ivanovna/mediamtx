@@ -12,6 +12,28 @@ import (
 
 type formatUpdater func(format.Format, unit.Payload)
 
+// bytesEqualFast performs a fast equality check optimized for codec parameters
+// (SPS/PPS/VPS) that rarely change. It first compares lengths, then a few bytes
+// at the start and end before falling back to full comparison.
+// This avoids iterating through all bytes on every frame when params are identical.
+func bytesEqualFast(a, b []byte) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	if len(a) == 0 {
+		return true
+	}
+	// Quick check: compare first and last bytes
+	if a[0] != b[0] {
+		return false
+	}
+	if len(a) > 1 && a[len(a)-1] != b[len(b)-1] {
+		return false
+	}
+	// Full comparison only if quick checks pass
+	return bytes.Equal(a, b)
+}
+
 func formatUpdaterH265(forma format.Format, payload unit.Payload) {
 	formatH265 := forma.(*format.H265)
 	au := payload.(unit.PayloadH265)
@@ -24,19 +46,19 @@ func formatUpdaterH265(forma format.Format, payload unit.Payload) {
 
 		switch typ {
 		case mch265.NALUType_VPS_NUT:
-			if !bytes.Equal(nalu, formatH265.VPS) {
+			if !bytesEqualFast(nalu, formatH265.VPS) {
 				vps = nalu
 				update = true
 			}
 
 		case mch265.NALUType_SPS_NUT:
-			if !bytes.Equal(nalu, formatH265.SPS) {
+			if !bytesEqualFast(nalu, formatH265.SPS) {
 				sps = nalu
 				update = true
 			}
 
 		case mch265.NALUType_PPS_NUT:
-			if !bytes.Equal(nalu, formatH265.PPS) {
+			if !bytesEqualFast(nalu, formatH265.PPS) {
 				pps = nalu
 				update = true
 			}
@@ -60,13 +82,13 @@ func formatUpdaterH264(forma format.Format, payload unit.Payload) {
 
 		switch typ {
 		case mch264.NALUTypeSPS:
-			if !bytes.Equal(nalu, sps) {
+			if !bytesEqualFast(nalu, sps) {
 				sps = nalu
 				update = true
 			}
 
 		case mch264.NALUTypePPS:
-			if !bytes.Equal(nalu, pps) {
+			if !bytesEqualFast(nalu, pps) {
 				pps = nalu
 				update = true
 			}
@@ -89,7 +111,7 @@ func formatUpdaterMPEG4Video(forma format.Format, payload unit.Payload) {
 		}
 		conf := frame[:end+4]
 
-		if !bytes.Equal(conf, formatMPEG4Video.Config) {
+		if !bytesEqualFast(conf, formatMPEG4Video.Config) {
 			formatMPEG4Video.SafeSetParams(conf)
 		}
 	}

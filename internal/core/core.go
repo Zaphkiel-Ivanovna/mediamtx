@@ -30,6 +30,7 @@ import (
 	"github.com/bluenviron/mediamtx/internal/pprof"
 	"github.com/bluenviron/mediamtx/internal/recordcleaner"
 	"github.com/bluenviron/mediamtx/internal/rlimit"
+	sentrypkg "github.com/bluenviron/mediamtx/internal/sentry"
 	"github.com/bluenviron/mediamtx/internal/servers/hls"
 	"github.com/bluenviron/mediamtx/internal/servers/rtmp"
 	"github.com/bluenviron/mediamtx/internal/servers/rtsp"
@@ -305,6 +306,27 @@ func (p *Core) createResources(initial bool) error {
 	}
 
 	if initial {
+		// Initialize Sentry before logging startup message
+		if p.conf.Sentry {
+			sentryConfig := &sentrypkg.Config{
+				Enabled:           p.conf.Sentry,
+				DSN:               p.conf.SentryDSN,
+				Environment:       p.conf.SentryEnvironment,
+				Release:           p.conf.SentryRelease,
+				TracesSampleRate:  p.conf.SentryTracesSampleRate,
+				ErrorSampleRate:   p.conf.SentryErrorSampleRate,
+				HotPathSampleRate: p.conf.SentryHotPathSampleRate,
+				Debug:             p.conf.SentryDebug,
+				AttachStacktrace:  p.conf.SentryAttachStacktrace,
+				ServerName:        p.conf.SentryServerName,
+				IgnoreErrors:      p.conf.SentryIgnoreErrors,
+			}
+			err := sentrypkg.Init(sentryConfig, strings.TrimSpace(string(version)))
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "sentry initialization failed: %v\n", err)
+			}
+		}
+
 		p.Log(logger.Info, "MediaMTX "+string(version)+", "+runtime.GOOS+", "+getArch())
 
 		if p.confPath != "" {
@@ -1037,6 +1059,11 @@ func (p *Core) closeResources(newConf *conf.Conf, calledByAPI bool) {
 			p.logger.Close()
 		}
 		p.logger = nil
+	}
+
+	// Flush Sentry events before exit
+	if newConf == nil && p.conf.Sentry {
+		sentrypkg.Close()
 	}
 }
 

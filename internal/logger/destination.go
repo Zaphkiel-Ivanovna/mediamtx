@@ -16,6 +16,9 @@ const (
 
 	// DestinationSyslog writes logs to the system logger.
 	DestinationSyslog
+
+	// DestinationSentry writes logs to Sentry.
+	DestinationSentry
 )
 
 type destination interface {

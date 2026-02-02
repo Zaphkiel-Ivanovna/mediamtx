@@ -299,6 +299,19 @@ type Conf struct {
 	PPROFAllowOrigins   []string   `json:"pprofAllowOrigins"`
 	PPROFTrustedProxies IPNetworks `json:"pprofTrustedProxies"`
 
+	// Sentry
+	Sentry                  bool     `json:"sentry"`
+	SentryDSN               string   `json:"sentryDSN"`
+	SentryEnvironment       string   `json:"sentryEnvironment"`
+	SentryRelease           string   `json:"sentryRelease"`
+	SentryTracesSampleRate  float64  `json:"sentryTracesSampleRate"`
+	SentryErrorSampleRate   float64  `json:"sentryErrorSampleRate"`
+	SentryHotPathSampleRate float64  `json:"sentryHotPathSampleRate"`
+	SentryDebug             bool     `json:"sentryDebug"`
+	SentryAttachStacktrace  bool     `json:"sentryAttachStacktrace"`
+	SentryServerName        string   `json:"sentryServerName"`
+	SentryIgnoreErrors      []string `json:"sentryIgnoreErrors"`
+
 	// Playback
 	Playback               bool       `json:"playback"`
 	PlaybackAddress        string     `json:"playbackAddress"`
@@ -452,6 +465,13 @@ func (conf *Conf) setDefaults() {
 	conf.PPROFServerKey = "server.key"
 	conf.PPROFServerCert = "server.crt"
 	conf.PPROFAllowOrigins = []string{"*"}
+
+	// Sentry
+	conf.Sentry = false
+	conf.SentryTracesSampleRate = 0.1
+	conf.SentryErrorSampleRate = 1.0
+	conf.SentryHotPathSampleRate = 0.001
+	conf.SentryAttachStacktrace = true
 
 	// Playback server
 	conf.PlaybackAddress = ":9996"

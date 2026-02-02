@@ -217,6 +217,33 @@ pprofAllowOrigins: ['*']
 pprofTrustedProxies: []
 
 ###############################################
+# Global settings -> Sentry (Error Monitoring)
+
+# Enable Sentry error monitoring and performance tracking.
+sentry: no
+# Sentry DSN. Get this from your Sentry project settings.
+sentryDSN: ''
+# Environment name (e.g., "production", "staging").
+sentryEnvironment: ''
+# Release version. Defaults to MediaMTX version if empty.
+sentryRelease: ''
+# Sample rate for transactions (0.0 to 1.0).
+sentryTracesSampleRate: 0.1
+# Sample rate for error events (0.0 to 1.0).
+sentryErrorSampleRate: 1.0
+# Sample rate for hot path operations (frame processing).
+# Keep very low to avoid performance impact.
+sentryHotPathSampleRate: 0.001
+# Enable Sentry SDK debug mode.
+sentryDebug: no
+# Attach stack traces to all events.
+sentryAttachStacktrace: yes
+# Server name to identify this instance.
+sentryServerName: ''
+# Error message patterns to ignore (regex).
+sentryIgnoreErrors: []
+
+###############################################
 # Global settings -> Playback server
 
 # Enable downloading recordings from the playback server.

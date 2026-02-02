@@ -54,6 +54,9 @@ func (l *Logger) Initialize() error {
 				return err
 			}
 			l.destinations = append(l.destinations, dest)
+
+		case DestinationSentry:
+			l.destinations = append(l.destinations, newDestinationSentry())
 		}
 	}
 

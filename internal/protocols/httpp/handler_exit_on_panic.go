@@ -1,10 +1,10 @@
 package httpp
 
 import (
-	"fmt"
 	"net/http"
-	"os"
 	"runtime"
+
+	sentrypkg "github.com/bluenviron/mediamtx/internal/sentry"
 )
 
 // exit when there's a panic inside the HTTP handler.
@@ -19,8 +19,9 @@ func (h *handlerExitOnPanic) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			buf := make([]byte, 1<<20)
 			n := runtime.Stack(buf, true)
-			fmt.Fprintf(os.Stderr, "panic: %v\n\n%s", err, buf[:n])
-			os.Exit(1)
+
+			// Capture in Sentry before exit
+			sentrypkg.CaptureAndExit(err, buf[:n])
 		}
 	}()
 	h.h.ServeHTTP(w, r)

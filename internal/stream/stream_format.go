@@ -2,7 +2,6 @@ package stream
 
 import (
 	"crypto/rand"
-	"fmt"
 	"time"
 
 	"github.com/bluenviron/gortsplib/v5/pkg/description"
@@ -14,6 +13,12 @@ import (
 	"github.com/bluenviron/mediamtx/internal/ntpestimator"
 	"github.com/bluenviron/mediamtx/internal/unit"
 )
+
+func multiplyAndDivide(v, m, d int64) int64 {
+	secs := v / d
+	dec := v % d
+	return (secs*m + dec*m/d)
+}
 
 func unitSize(u *unit.Unit) uint64 {
 	n := uint64(0)
@@ -35,7 +40,7 @@ func randUint32() (uint32, error) {
 type streamFormat struct {
 	format            format.Format
 	media             *description.Media
-	useRTPPackets     bool
+	alwaysAvailable   bool
 	rtpMaxPayloadSize int
 	replaceNTP        bool
 	processingErrors  *errordumper.Dumper
@@ -44,51 +49,31 @@ type streamFormat struct {
 	writeRTSP         func(*description.Media, []*rtp.Packet, time.Time)
 	parent            logger.Writer
 
-	rtpDecoder    rtpDecoder
-	formatUpdater formatUpdater
-	unitRemuxer   unitRemuxer
-	rtpEncoder    rtpEncoder
-	ptsOffset     uint32
-	ntpEstimator  *ntpestimator.Estimator
-	onDatas       map[*Reader]OnDataFunc
+	firstReceived  bool
+	lastPTS        int64
+	lastSystemTime time.Time
+	ptsOffset      int64
+	formatUpdater  formatUpdater
+	unitRemuxer    unitRemuxer
+	rtpEncoder     rtpEncoder
+	rtpTimeOffset  uint32
+	ntpEstimator   *ntpestimator.Estimator
+	onDatas        map[*Reader]OnDataFunc
 }
 
 func (sf *streamFormat) initialize() error {
-	sf.onDatas = make(map[*Reader]OnDataFunc)
-
-	if sf.useRTPPackets {
-		var err error
-		sf.rtpDecoder, err = newRTPDecoder(sf.format)
-		if err != nil {
-			return err
-		}
-	}
+	sf.lastSystemTime = time.Now()
 
 	sf.formatUpdater = newFormatUpdater(sf.format)
 	sf.unitRemuxer = newUnitRemuxer(sf.format)
-
-	if !sf.useRTPPackets {
-		var err error
-		sf.rtpEncoder, err = newRTPEncoder(sf.format, sf.rtpMaxPayloadSize, nil, nil)
-		if err != nil {
-			return err
-		}
-
-		if sf.rtpEncoder == nil {
-			return fmt.Errorf("RTP encoder not available for format %T", sf.format)
-		}
-
-		sf.ptsOffset, err = randUint32()
-		if err != nil {
-			return err
-		}
-	}
 
 	if sf.replaceNTP {
 		sf.ntpEstimator = &ntpestimator.Estimator{
 			ClockRate: sf.format.ClockRate(),
 		}
 	}
+
+	sf.onDatas = make(map[*Reader]OnDataFunc)
 
 	return nil
 }
